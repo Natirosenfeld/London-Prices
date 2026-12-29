@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>מעקב מחירי לונדון · Wizz Air + St Giles</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Heebo', 'system-ui', 'sans-serif'] },
+          colors: {
+            navy: {
+              950: '#070C17',
+              900: '#0B1220',
+              800: '#111B2E',
+              700: '#17243D',
+              600: '#213152'
+            },
+            gold: {
+              400: '#EED486',
+              500: '#E4C56E',
+              600: '#C9A94F'
+            },
+            mint: {
+              400: '#4FE0C3',
+              500: '#3FD2B3',
+              600: '#27AD91'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #070C17;
+      color: #F1F5F9;
+      font-family: 'Heebo', system-ui, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .pill-active {
+      background-color: #E4C56E;
+      color: #0B1220;
+      border-color: #E4C56E;
+      font-weight: 700;
+    }
+    .pill-inactive {
+      background-color: #111B2E;
+      color: #CBD5E1;
+      border-color: #243554;
+    }
+    .pill-inactive:hover {
+      background-color: #17243D;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .card-surface {
+      background: linear-gradient(180deg, #121D32 0%, #0E1728 100%);
+      border: 1px solid #1E2E4A;
+    }
+    .inner-box {
+      background-color: #0A1120;
+      border: 1px solid #1A2842;
+    }
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased pb-12">
+  <div class="max-w-lg mx-auto px-3 pt-4 space-y-4">
+
+    <!-- Top Header -->
+    <header class="flex items-center justify-between gap-2 px-1">
+      <div>
+        <div class="text-xs text-slate-400 tracking-wide">טיסות Wizz Air תל אביב–לונדון + מלון</div>
+        <h1 class="text-lg font-extrabold text-slate-100 leading-tight">ינואר–פברואר 2027</h1>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="favFilterBtn" type="button" title="הצג מועדפים בלבד"
+          class="flex items-center gap-1.5 text-xs px-3 py-2 rounded-full border pill-inactive transition">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+          </svg>
+          <span id="favCount">0</span>
+        </button>
+        <button id="sheetBtn" type="button"
+          class="text-xs font-semibold px-3 py-2 rounded-full border border-mint-500/40 bg-mint-500/15 text-mint-400 hover:bg-mint-500/25 transition">
+          סנכרון Sheet
+        </button>
+        <button id="infoBtn" type="button"
+          class="text-xs font-semibold px-3 py-2 rounded-full border border-navy-600 bg-navy-800 text-slate-200 hover:bg-navy-700 transition">
+          מידע ועדכון
+        </button>
+      </div>
+    </header>
+    <!-- Google Sheet Sync Panel -->
+    <section id="sheetPanel" class="hidden card-surface rounded-2xl p-3.5 space-y-2.5 text-xs">
+      <div class="flex items-center justify-between gap-2">
+        <div class="font-bold text-slate-100">חיבור חי ל-Google Sheet</div>
+        <span id="sheetStatus" class="text-[11px] px-2 py-0.5 rounded-full bg-navy-700 text-slate-300 border border-navy-600">נתונים מובנים: 29.12.2026</span>
+      </div>
+      <div class="flex gap-2">
+        <input id="sheetCsvUrl" type="url" dir="ltr"
+          class="flex-1 min-w-0 rounded-xl bg-navy-900 border border-navy-600 px-3 py-2 text-[11px] text-slate-200 placeholder-slate-500 focus:outline-none focus:border-mint-400"
+          placeholder="קישור CSV מ-Google Sheets" />
+        <button id="loadSheetBtn" type="button"
+          class="shrink-0 rounded-xl bg-mint-500 text-navy-950 font-bold px-3.5 py-2 hover:bg-mint-400 transition">
+          טען
+        </button>
+      </div>
+      <div class="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+        <span>לחיבור אוטומטי: ב-Sheet בחר <b>קובץ ← שיתוף ← פרסם לאינטרנט (CSV)</b> והדבק כאן את הקישור.</span>
+        <a href="https://docs.google.com/spreadsheets/d/1zURDoWAqFJSfBgzd8-4oKowz-9Qqh7Kw3VnZz9bEopE/edit" target="_blank" rel="noopener noreferrer"
+          class="shrink-0 text-gold-400 font-semibold hover:underline">פתח Sheet ↗</a>
+      </div>
+      <div id="sheetFeedback" class="hidden text-[11px] rounded-xl px-3 py-2"></div>
+    </section>
+
+    <!-- Hero Best Deal Card -->
+    <section id="heroCard" class="card-surface rounded-3xl p-4 shadow-xl space-y-3">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <span class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-gold-500/15 text-gold-400 border border-gold-500/30 mb-1.5">
+            הכי משתלם כרגע
+          </span>
+          <h2 id="heroTitle" class="text-xl font-extrabold text-white leading-snug"></h2>
+          <p id="heroSub" class="text-xs text-slate-400 mt-0.5 tabular"></p>
+        </div>
+        <button id="jumpBestBtn" type="button"
+          class="shrink-0 text-xs font-semibold px-3 py-1.5 rounded-full border border-navy-600 bg-navy-700 text-gold-400 hover:bg-navy-600 transition">
+          קפוץ לדיל
+        </button>
+      </div>
+
+      <!-- KPI Totals -->
+      <div class="grid grid-cols-2 gap-3 pt-1">
+        <div class="inner-box rounded-2xl p-3 text-center">
+          <div class="text-[11px] text-slate-400 mb-0.5">זוג (כולל חדר משותף)</div>
+          <div id="heroCoupleTotal" class="text-3xl font-extrabold text-gold-500 tabular leading-none"></div>
+        </div>
+        <div class="inner-box rounded-2xl p-3 text-center">
+          <div class="text-[11px] text-slate-400 mb-0.5">בודד (חצי חדר)</div>
+          <div id="heroSingleTotal" class="text-3xl font-extrabold text-white tabular leading-none"></div>
+        </div>
+      </div>
+
+      <div id="heroBreakdown" class="text-xs text-slate-300 text-center tabular"></div>
+
+      <!-- Best by Nights Quick Row -->
+      <div class="grid grid-cols-3 gap-2 pt-1" id="bestByNights"></div>
+
+      <div class="text-[11px] text-slate-400 pt-1 border-t border-navy-700/80 flex items-center justify-between gap-2">
+        <span>נבדק: יום ג׳, 29.12.2026 · 08:29</span>
+        <span class="text-slate-500">STG Oxford St (ישיר)</span>
+      </div>
+    </section>
+
+    <!-- Filter & View Bar -->
+    <section class="space-y-2.5 px-0.5">
+      <!-- Nights + Sort -->
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <div class="flex items-center gap-1.5">
+          <span class="text-xs font-semibold text-slate-400 ml-1">לילות:</span>
+          <button data-nights="all" class="night-pill text-xs px-3 py-1.5 rounded-full border transition pill-active">הכול</button>
+          <button data-nights="2" class="night-pill text-xs px-3 py-1.5 rounded-full border transition pill-inactive">2</button>
+          <button data-nights="3" class="night-pill text-xs px-3 py-1.5 rounded-full border transition pill-inactive">3</button>
+          <button data-nights="4" class="night-pill text-xs px-3 py-1.5 rounded-full border transition pill-inactive">4</button>
+        </div>
+        <button id="sortToggleBtn" type="button"
+          class="text-xs px-3 py-1.5 rounded-full border pill-inactive transition flex items-center gap-1">
+          <span id="sortLabel">מיין מהזול ליקר</span>
+        </button>
+      </div>
+
+      <!-- Weekends horizontal scroll -->
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        <span class="text-xs font-semibold text-slate-400 shrink-0 ml-1">סופ״ש:</span>
+        <button data-wk="all" class="wk-pill shrink-0 text-xs px-3 py-1.5 rounded-full border transition pill-active">הכול</button>
+        <button data-wk="6–10.1" class="wk-pill shrink-0 text-xs px-3 py-1.5 rounded-full border transition pill-inactive">6–10.1</button>
+        <button data-wk="13–17.1" class="wk-pill shrink-0 text-xs px-3 py-1.5 rounded-full border transition pill-inactive">13–17.1</button>
+        <button data-wk="20–24.1" class="wk-pill shrink-0 text-xs px-3 py-1.5 rounded-full border transition pill-inactive">20–24.1</button>
+        <button data-wk="27–31.1" class="wk-pill shrink-0 text-xs px-3 py-1.5 rounded-full border transition pill-inactive">27–31.1</button>
+        <button data-wk="3–7.2" class="wk-pill shrink-0 text-xs px-3 py-1.5 rounded-full border transition pill-inactive">3–7.2</button>
+        <button data-wk="10–14.2" class="wk-pill shrink-0 text-xs px-3 py-1.5 rounded-full border transition pill-inactive">10–14.2</button>
+      </div>
+
+      <!-- View Mode Switch -->
+      <div class="grid grid-cols-2 gap-2 pt-0.5">
+        <button id="viewCardsBtn" type="button" class="text-xs py-2 rounded-xl border transition pill-active">כרטיסי סופ״ש</button>
+        <button id="viewChartBtn" type="button" class="text-xs py-2 rounded-xl border transition pill-inactive">גרף השוואת מחירים</button>
+      </div>
+    </section>
+
+    <!-- Chart Section (Hidden by default) -->
+    <section id="chartSection" class="hidden card-surface rounded-3xl p-4 space-y-2">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-100">השוואת עלות לאדם (טיסות + חצי מלון)</h3>
+        <span id="chartCount" class="text-[11px] text-slate-400"></span>
+      </div>
+      <div class="relative h-80 w-full">
+        <canvas id="priceChart"></canvas>
+      </div>
+      <p class="text-[11px] text-slate-400 text-center">מקש זהב = עלות משולבת לאדם · צבע מנטה = האופציה הזולה ביותר בסינון הנוכחי</p>
+    </section>
+
+    <!-- Main Cards Container -->
+    <main id="cardsContainer" class="space-y-4"></main>
+
+    <!-- Empty State -->
+    <div id="emptyState" class="hidden card-surface rounded-3xl p-6 text-center space-y-2">
+      <div class="text-base font-bold text-slate-200">לא נמצאו שילובים בסינון שנבחר</div>
+      <p class="text-xs text-slate-400">נסה לנקות את הסינון או לבטל סינון מועדפים.</p>
+      <button id="resetFiltersBtn" type="button"
+        class="mt-2 text-xs font-bold px-4 py-2 rounded-full bg-gold-500 text-navy-900">
+        איפוס סינון
+      </button>
+    </div>
+
+    <!-- Diff Summary Card -->
+    <section class="card-surface rounded-3xl p-4 space-y-2">
+      <h3 class="text-base font-extrabold text-white">מה השתנה מהבדיקה הקודמת (28.12)</h3>
+      <p class="text-xs leading-relaxed text-slate-300">
+        מול בדיקת אתמול (28.12) נרשם <strong class="text-rose-300">גל התייקרויות רוחבי</strong> בטיסות Wizz Air (עלייה של ₪50–₪200 במרבית הכיוונים), לצד עלייה של ₪46–₪47 ללילה במלון STG Hotel Oxford Street עבור צ׳ק-אאוט ב-10.1 וב-7.2.
+      </p>
+      <ul class="text-xs text-slate-300 space-y-1 pr-4 list-disc">
+        <li>הזינוקים הגדולים ביותר: <strong>3–7.2</strong> (+₪367 לד׳–א׳, +₪317 לה׳–א׳), <strong>13–16.1</strong> (+₪295.5 לד׳–ש׳, +₪261 לה׳–ש׳), ו-<strong>27–30.1</strong> (+₪192.5).</li>
+        <li>הירידה החריגה היחידה: הטיסה ב-<strong>20.1</strong> (הלוך) ירדה מ-₪611 ל-₪461 והוזילה את ד׳–א׳ (20–24.1) ב-₪103 לאדם ואת ד׳–ש׳ (20–23.1) ב-₪42.5.</li>
+      </ul>
+    </section>
+
+    <!-- Hampton Luton / DART Explainer Card -->
+    <section class="card-surface rounded-3xl p-4 space-y-2">
+      <h3 class="text-base font-extrabold text-white">לילה אחרון ב-Hampton Luton — צמוד ל-DART</h3>
+      <p class="text-xs leading-relaxed text-slate-300">
+        בלוטון, המלון Hampton by Hilton London Luton Airport צמוד לתחנת הרכבת המהירה <strong>DART</strong> (פחות מ-5 דקות לטרמינל). לטיסת הבוקר ב-<strong>07:25</strong>: צ׳ק-אין אונליין נסגר ב-04:25, דלפק מסירת מזוודה נסגר ב-06:25 ובשער יש להתייצב עד 06:55 — מומלץ לצאת מהמלון ב-05:10–05:15 עם מזוודה או ב-05:30 עם תיק גב בלבד.
+      </p>
+      <div class="inner-box rounded-2xl p-3 text-[11px] text-slate-300 space-y-1">
+        <div class="font-bold text-mint-400">דגימות מחיר ללילה שנבדקו היום למלונות שדה (ב-$ כפי שמוצג ב-Google Hotels):</div>
+        <div>• <strong>Premier Inn Gatwick North</strong>: $76 (6–7.1) · $96 (7–8.1) · $90 (4–5.2)</div>
+        <div>• <strong>Premier Inn Luton</strong>: $57 (8–9.1) · $51 (9–10.1) · $55 (5–6.2)</div>
+        <div>• <strong>Hampton by Hilton Luton</strong>: $68 (8–9.1, 9–10.1, 5–6.2 דרך אתרי השוואה; ישיר $69–$138)</div>
+      </div>
+    </section>
+
+    <!-- Reference Hotels Note -->
+    <section class="card-surface rounded-3xl p-4 space-y-1.5">
+      <h3 class="text-sm font-bold text-white">השוואה מהירה למלונות נוספים ב-6–9.1 (ללילה, $)</h3>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        • <strong>Holiday Inn London - Bloomsbury</strong>: החל מ-$139 ללילה (KAYAK) · $154 (Hotels.com)<br />
+        • <strong>voco London - Bloomsbury</strong>: החל מ-$150 ללילה (KAYAK) · $162 (Hotels.com)<br />
+        • <strong>STG Hotel Oxford Street (St Giles)</strong>: ₪335 ללילה בהזמנה ישירה
+      </p>
+    </section>
+  </div>
+
+  <!-- Info Modal -->
+  <div id="infoModal" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+    <div class="card-surface rounded-3xl p-5 max-w-sm w-full space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-white">אודות הווידג׳ט ועדכון מחירים</h3>
+        <button id="closeModalBtn" type="button" class="text-slate-400 hover:text-white text-lg leading-none px-2">&times;</button>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        הווידג׳ט מציג את נתוני הבדיקה האחרונה של משימת הבוקר המתוזמנת (<strong>29.12.2026</strong>, 08:29) עבור טיסות ישירות של Wizz Air (כרטיס בסיסי עם תיק גב בלבד) והמחיר הנמוך ביותר להזמנה ישירה במלון STG Hotel Oxford Street (St Giles London).
+      </p>
+      <p class="text-xs text-slate-400 leading-relaxed">
+        כפתור „עדכן מחירים” אינו מבצע משיכה חיה מתוך הדפדפן, אלא מתרענן אוטומטית בכל הרצת בוקר מתוזמנת. ניתן לשמור שילובים מועדפים באמצעות כוכב (נשמר במכשיר).
+      </p>
+      <button id="closeModalOkBtn" type="button" class="w-full text-xs font-bold py-2.5 rounded-full bg-gold-500 text-navy-900">
+        הבנתי
+      </button>
+    </div>
+  </div>
+
+  <script>
+    let COMBOS = [
+      // 6–10.1
+      { id: '2027-01-06_2027-01-09', wk: '6–10.1', wkTitle: 'סוף שבוע 6–10 בינואר', outLabel: 'רביעי 6.1', inLabel: 'שבת 9.1', nights: 3, outPrice: 390, outInfo: 'LGW 21:55', inPrice: 480, inInfo: 'LTN 07:25', hotelNight: 335, deltaPP: 157.5, altHotel: null, airportNote: 'זמינים מלונות שדה (דגימת $): Premier Inn Gatwick North ($76) + Premier Inn Luton ($57) / Hampton Luton ($68)' },
+      { id: '2027-01-06_2027-01-10', wk: '6–10.1', wkTitle: 'סוף שבוע 6–10 בינואר', outLabel: 'רביעי 6.1', inLabel: 'ראשון 10.1', nights: 4, outPrice: 390, outInfo: 'LGW 21:55', inPrice: 535, inInfo: 'LTN 07:25', hotelNight: 404, deltaPP: 164.0, altHotel: 'müv AI: ₪376/לילה (₪28 פחות)', airportNote: 'זמינים מלונות שדה ($): Premier Inn Gatwick North ($76) + Premier Inn Luton ($51) / Hampton Luton ($68)' },
+      { id: '2027-01-07_2027-01-09', wk: '6–10.1', wkTitle: 'סוף שבוע 6–10 בינואר', outLabel: 'חמישי 7.1', inLabel: 'שבת 9.1', nights: 2, outPrice: 355, outInfo: 'LGW 21:40', inPrice: 480, inInfo: 'LTN 07:25', hotelNight: 365, deltaPP: 180.0, altHotel: null, airportNote: 'זמינים מלונות שדה ($): Premier Inn Gatwick North ($96) + Premier Inn Luton ($57) / Hampton Luton ($68)' },
+      { id: '2027-01-07_2027-01-10', wk: '6–10.1', wkTitle: 'סוף שבוע 6–10 בינואר', outLabel: 'חמישי 7.1', inLabel: 'ראשון 10.1', nights: 3, outPrice: 355, outInfo: 'LGW 21:40', inPrice: 535, inInfo: 'LTN 07:25', hotelNight: 417, deltaPP: 162.5, altHotel: 'klook: ₪391/לילה (₪26 פחות)', airportNote: 'זמינים מלונות שדה ($): Premier Inn Gatwick North ($96) + Premier Inn Luton ($51) / Hampton Luton ($68)' },
+
+      // 13–17.1
+      { id: '2027-01-13_2027-01-16', wk: '13–17.1', wkTitle: 'סוף שבוע 13–17 בינואר', outLabel: 'רביעי 13.1', inLabel: 'שבת 16.1', nights: 3, outPrice: 390, outInfo: 'LTN 21:05', inPrice: 590, inInfo: 'LGW 13:35', hotelNight: 332, deltaPP: 295.5, altHotel: null, airportNote: null },
+      { id: '2027-01-13_2027-01-17', wk: '13–17.1', wkTitle: 'סוף שבוע 13–17 בינואר', outLabel: 'רביעי 13.1', inLabel: 'ראשון 17.1', nights: 4, outPrice: 390, outInfo: 'LTN 21:05', inPrice: 590, inInfo: 'LTN 07:25', hotelNight: 354, deltaPP: 101.0, altHotel: null, airportNote: null },
+      { id: '2027-01-14_2027-01-16', wk: '13–17.1', wkTitle: 'סוף שבוע 13–17 בינואר', outLabel: 'חמישי 14.1', inLabel: 'שבת 16.1', nights: 2, outPrice: 355, outInfo: 'LGW 21:40', inPrice: 590, inInfo: 'LGW 13:35', hotelNight: 350, deltaPP: 261.0, altHotel: null, airportNote: null },
+      { id: '2027-01-14_2027-01-17', wk: '13–17.1', wkTitle: 'סוף שבוע 13–17 בינואר', outLabel: 'חמישי 14.1', inLabel: 'ראשון 17.1', nights: 3, outPrice: 355, outInfo: 'LGW 21:40', inPrice: 590, inInfo: 'LTN 07:25', hotelNight: 359, deltaPP: 66.5, altHotel: null, airportNote: null },
+
+      // 20–24.1
+      { id: '2027-01-20_2027-01-23', wk: '20–24.1', wkTitle: 'סוף שבוע 20–24 בינואר', outLabel: 'רביעי 20.1', inLabel: 'שבת 23.1', nights: 3, outPrice: 461, outInfo: 'LTN 15:20', inPrice: 645, inInfo: 'LGW 13:35', hotelNight: 399, deltaPP: -42.5, altHotel: null, airportNote: null },
+      { id: '2027-01-20_2027-01-24', wk: '20–24.1', wkTitle: 'סוף שבוע 20–24 בינואר', outLabel: 'רביעי 20.1', inLabel: 'ראשון 24.1', nights: 4, outPrice: 461, outInfo: 'LTN 15:20', inPrice: 535, inInfo: 'LTN 07:25', hotelNight: 433, deltaPP: -103.0, altHotel: 'klook: ₪402/לילה (₪31 פחות)', airportNote: null },
+      { id: '2027-01-21_2027-01-23', wk: '20–24.1', wkTitle: 'סוף שבוע 20–24 בינואר', outLabel: 'חמישי 21.1', inLabel: 'שבת 23.1', nights: 2, outPrice: 355, outInfo: 'LGW 21:40', inPrice: 645, inInfo: 'LGW 13:35', hotelNight: 365, deltaPP: 172.0, altHotel: null, airportNote: null },
+      { id: '2027-01-21_2027-01-24', wk: '20–24.1', wkTitle: 'סוף שבוע 20–24 בינואר', outLabel: 'חמישי 21.1', inLabel: 'ראשון 24.1', nights: 3, outPrice: 355, outInfo: 'LGW 21:40', inPrice: 535, inInfo: 'LTN 07:25', hotelNight: 392, deltaPP: 111.5, altHotel: null, airportNote: null },
+
+      // 27–31.1
+      { id: '2027-01-27_2027-01-30', wk: '27–31.1', wkTitle: 'סוף שבוע 27–31 בינואר', outLabel: 'רביעי 27.1', inLabel: 'שבת 30.1', nights: 3, outPrice: 319, outInfo: 'LGW 21:55', inPrice: 645, inInfo: 'LGW 13:35', hotelNight: 368, deltaPP: 192.5, altHotel: null, airportNote: null },
+      { id: '2027-01-27_2027-01-31', wk: '27–31.1', wkTitle: 'סוף שבוע 27–31 בינואר', outLabel: 'רביעי 27.1', inLabel: 'ראשון 31.1', nights: 4, outPrice: 319, outInfo: 'LGW 21:55', inPrice: 645, inInfo: 'LTN 07:25', hotelNight: 409, deltaPP: 140.0, altHotel: null, airportNote: null },
+      { id: '2027-01-28_2027-01-30', wk: '27–31.1', wkTitle: 'סוף שבוע 27–31 בינואר', outLabel: 'חמישי 28.1', inLabel: 'שבת 30.1', nights: 2, outPrice: 319, outInfo: 'LTN 21:30', inPrice: 645, inInfo: 'LGW 13:35', hotelNight: 378, deltaPP: 165.0, altHotel: null, airportNote: null },
+      { id: '2027-01-28_2027-01-31', wk: '27–31.1', wkTitle: 'סוף שבוע 27–31 בינואר', outLabel: 'חמישי 28.1', inLabel: 'ראשון 31.1', nights: 3, outPrice: 319, outInfo: 'LTN 21:30', inPrice: 645, inInfo: 'LTN 07:25', hotelNight: 414, deltaPP: 113.0, altHotel: null, airportNote: null },
+
+      // 3–7.2
+      { id: '2027-02-03_2027-02-06', wk: '3–7.2', wkTitle: 'סוף שבוע 3–7 בפברואר', outLabel: 'רביעי 3.2', inLabel: 'שבת 6.2', nights: 3, outPrice: 425, outInfo: 'LTN 15:20', inPrice: 480, inInfo: 'LTN 07:25', hotelNight: 373, deltaPP: 163.5, altHotel: null, airportNote: null },
+      { id: '2027-02-03_2027-02-07', wk: '3–7.2', wkTitle: 'סוף שבוע 3–7 בפברואר', outLabel: 'רביעי 3.2', inLabel: 'ראשון 7.2', nights: 4, outPrice: 425, outInfo: 'LTN 15:20', inPrice: 590, inInfo: 'LGW 14:05', hotelNight: 444, deltaPP: 367.0, altHotel: 'Clicktrip.com: ₪413/לילה (₪31 פחות)', airportNote: null },
+      { id: '2027-02-04_2027-02-06', wk: '3–7.2', wkTitle: 'סוף שבוע 3–7 בפברואר', outLabel: 'חמישי 4.2', inLabel: 'שבת 6.2', nights: 2, outPrice: 284, outInfo: 'LGW 21:40', inPrice: 480, inInfo: 'LTN 07:25', hotelNight: 386, deltaPP: 137.0, altHotel: null, airportNote: 'זמינים מלונות שדה ($): Premier Inn Gatwick North ($90) + Premier Inn Luton ($55) / Hampton Luton ($68)' },
+      { id: '2027-02-04_2027-02-07', wk: '3–7.2', wkTitle: 'סוף שבוע 3–7 בפברואר', outLabel: 'חמישי 4.2', inLabel: 'ראשון 7.2', nights: 3, outPrice: 284, outInfo: 'LGW 21:40', inPrice: 590, inInfo: 'LGW 14:05', hotelNight: 445, deltaPP: 317.0, altHotel: 'Clicktrip.com: ₪414/לילה (₪31 פחות)', airportNote: null },
+
+      // 10–14.2
+      { id: '2027-02-10_2027-02-13', wk: '10–14.2', wkTitle: 'סוף שבוע 10–14 בפברואר', outLabel: 'רביעי 10.2', inLabel: 'שבת 13.2', nights: 3, outPrice: 284, outInfo: 'LGW 21:55', inPrice: 756, inInfo: 'LTN 07:25/13:40', hotelNight: 390, deltaPP: 46.5, altHotel: null, airportNote: null },
+      { id: '2027-02-10_2027-02-14', wk: '10–14.2', wkTitle: 'סוף שבוע 10–14 בפברואר', outLabel: 'רביעי 10.2', inLabel: 'ראשון 14.2', nights: 4, outPrice: 284, outInfo: 'LGW 21:55', inPrice: 756, inInfo: 'LGW 14:05', hotelNight: 435, deltaPP: 46.0, altHotel: null, airportNote: null },
+      { id: '2027-02-11_2027-02-13', wk: '10–14.2', wkTitle: 'סוף שבוע 10–14 בפברואר', outLabel: 'חמישי 11.2', inLabel: 'שבת 13.2', nights: 2, outPrice: 284, outInfo: 'LGW 21:40', inPrice: 756, inInfo: 'LTN 07:25/13:40', hotelNight: 392, deltaPP: 46.0, altHotel: null, airportNote: null },
+      { id: '2027-02-11_2027-02-14', wk: '10–14.2', wkTitle: 'סוף שבוע 10–14 בפברואר', outLabel: 'חמישי 11.2', inLabel: 'ראשון 14.2', nights: 3, outPrice: 284, outInfo: 'LGW 21:40', inPrice: 756, inInfo: 'LGW 14:05', hotelNight: 436, deltaPP: 46.5, altHotel: null, airportNote: null },
+    ].map(c => {
+      const flSingle = c.outPrice + c.inPrice;
+      const flCouple = flSingle * 2;
+      const hotelTotal = c.hotelNight * c.nights;
+      const totalSingle = flSingle + hotelTotal / 2;
+      const totalCouple = flCouple + hotelTotal;
+      return { ...c, flSingle, flCouple, hotelTotal, totalSingle, totalCouple };
+    });
+
+    const fmt = (n) => {
+      const rounded = Math.round(n * 10) / 10;
+      return '₪' + (Number.isInteger(rounded) ? rounded.toLocaleString('he-IL') : rounded.toLocaleString('he-IL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
+    };
+
+    let state = {
+      nights: 'all',
+      wk: 'all',
+      sortCheap: false,
+      favOnly: false,
+      view: 'cards',
+      favs: new Set()
+    };
+
+    try {
+      const saved = JSON.parse(localStorage.getItem('london_favs_v1') || '[]');
+      if (Array.isArray(saved)) state.favs = new Set(saved);
+    } catch (_) {}
+
+    function saveFavs() {
+      try {
+        localStorage.setItem('london_favs_v1', JSON.stringify([...state.favs]));
+      } catch (_) {}
+    }
+
+    function getFiltered() {
+      let list = COMBOS.filter(c => {
+        if (state.nights !== 'all' && c.nights !== Number(state.nights)) return false;
+        if (state.wk !== 'all' && c.wk !== state.wk) return false;
+        if (state.favOnly && !state.favs.has(c.id)) return false;
+        return true;
+      });
+      if (state.sortCheap) {
+        list = [...list].sort((a, b) => a.totalSingle - b.totalSingle);
+      }
+      return list;
+    }
+
+    function renderHero() {
+      const cheapestAll = [...COMBOS].sort((a, b) => a.totalSingle - b.totalSingle)[0];
+      document.getElementById('heroTitle').textContent = `${cheapestAll.outLabel} ← ${cheapestAll.inLabel} · ${cheapestAll.nights} לילות`;
+      document.getElementById('heroSub').textContent = `הלוך ${cheapestAll.outInfo} (₪${cheapestAll.outPrice}) · חזור ${cheapestAll.inInfo} (₪${cheapestAll.inPrice})`;
+      document.getElementById('heroCoupleTotal').textContent = fmt(cheapestAll.totalCouple);
+      document.getElementById('heroSingleTotal').textContent = fmt(cheapestAll.totalSingle);
+      document.getElementById('heroBreakdown').textContent =
+        `מתוך זה טיסות הלוך־ושוב — זוג: ${fmt(cheapestAll.flCouple)} | בודד: ${fmt(cheapestAll.flSingle)}`;
+
+      document.getElementById('jumpBestBtn').onclick = () => {
+        state.nights = 'all';
+        state.wk = 'all';
+        state.favOnly = false;
+        state.view = 'cards';
+        syncControls();
+        renderAll();
+        const el = document.getElementById(`card-${cheapestAll.id}`);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      };
+
+      const bestContainer = document.getElementById('bestByNights');
+      bestContainer.innerHTML = [2, 3, 4].map(n => {
+        const best = COMBOS.filter(c => c.nights === n).sort((a, b) => a.totalSingle - b.totalSingle)[0];
+        return `
+          <button type="button" data-quick-night="${n}"
+            class="inner-box rounded-2xl p-2 text-center hover:border-gold-500/60 transition">
+            <div class="text-[10px] text-slate-400">הזול ל-${n} לילות</div>
+            <div class="text-sm font-extrabold text-mint-400 tabular">${fmt(best.totalSingle)}</div>
+            <div class="text-[10px] text-slate-400 truncate">${best.outLabel.split(' ')[1]}–${best.inLabel.split(' ')[1]}</div>
+          </button>
+        `;
+      }).join('');
+
+      bestContainer.querySelectorAll('[data-quick-night]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.nights = btn.getAttribute('data-quick-night');
+          state.wk = 'all';
+          state.favOnly = false;
+          syncControls();
+          renderAll();
+        });
+      });
+    }
+
+    function deltaBadge(d) {
+      if (d < 0) {
+        return `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-mint-500/15 text-mint-400 border border-mint-500/30 tabular">▼ ${fmt(Math.abs(d))} מאתמול</span>`;
+      }
+      if (d >= 100) {
+        return `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30 tabular">▲ ${fmt(d)} מאתמול</span>`;
+      }
+      return `<span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-700/50 text-slate-300 border border-slate-600/40 tabular">▲ ${fmt(d)} מאתמול</span>`;
+    }
+
+    function renderCardHtml(c, isGlobalCheapest) {
+      const isFav = state.favs.has(c.id);
+      return `
+        <article id="card-${c.id}" class="card-surface rounded-3xl p-4 space-y-3 ${isGlobalCheapest ? 'ring-1 ring-gold-500/60' : ''}">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h3 class="text-base font-extrabold text-white">${c.outLabel} ← ${c.inLabel} · ${c.nights} לילות</h3>
+                ${isGlobalCheapest ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gold-500 text-navy-900">הכי זול</span>' : ''}
+              </div>
+              <div class="mt-1">${deltaBadge(c.deltaPP)}</div>
+            </div>
+            <button type="button" data-fav="${c.id}" aria-label="שמור כמועדף"
+              class="p-2 rounded-full border ${isFav ? 'border-gold-500 bg-gold-500/15 text-gold-400' : 'border-navy-600 bg-navy-800 text-slate-400'} transition">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="${isFav ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2">
+                <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+              </svg>
+            </button>
+          </div>
+
+          <!-- Flight Box -->
+          <div class="inner-box rounded-2xl p-3 space-y-1">
+            <div class="text-xs text-slate-300 tabular">
+              הלוך <span class="text-white font-semibold">${c.outInfo}</span> · ₪${c.outPrice}
+              <span class="mx-1 text-slate-500">|</span>
+              חזור <span class="text-white font-semibold">${c.inInfo}</span> · ₪${c.inPrice}
+            </div>
+            <div class="text-sm font-bold text-slate-100 tabular">
+              טיסות הלוך־ושוב — זוג: ${fmt(c.flCouple)}
+              <span class="mx-1 text-slate-500">|</span>
+              <span class="text-mint-400">בודד: ${fmt(c.flSingle)}</span>
+            </div>
+          </div>
+
+          <!-- Hotel Box -->
+          <div class="space-y-1 px-0.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-sm font-bold text-slate-100">St Giles (STG Oxford St)</span>
+              <span class="text-xs text-slate-400 tabular">ישיר: ₪${c.hotelNight}/לילה · סה״כ ${fmt(c.hotelTotal)}</span>
+            </div>
+            <div class="flex items-baseline justify-between gap-2 pt-0.5">
+              <div class="text-sm font-bold text-white tabular">
+                סה״כ — זוג: <span class="text-gold-400">${fmt(c.totalCouple)}</span>
+              </div>
+              <div class="text-sm font-bold text-mint-400 tabular">
+                בודד: ${fmt(c.totalSingle)}
+              </div>
+            </div>
+            ${c.altHotel ? `<div class="text-[11px] text-amber-300/90 bg-amber-500/10 border border-amber-500/25 rounded-xl px-2.5 py-1 mt-1.5">חלופת צד שלישי זולה יותר: ${c.altHotel}</div>` : ''}
+            ${c.airportNote ? `<div class="text-[11px] text-slate-300 bg-navy-800/80 border border-navy-600/70 rounded-xl px-2.5 py-1.5 mt-1.5">${c.airportNote}</div>` : ''}
+          </div>
+        </article>
+      `;
+    }
+
+    let chartInstance = null;
+    function renderChart(list) {
+      const ctx = document.getElementById('priceChart').getContext('2d');
+      document.getElementById('chartCount').textContent = `${list.length} שילובים`;
+      const minVal = list.length ? Math.min(...list.map(x => x.totalSingle)) : 0;
+
+      if (chartInstance) chartInstance.destroy();
+
+      chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: list.map(c => `${c.outLabel.split(' ')[1]}→${c.inLabel.split(' ')[1]} (${c.nights}ל)`),
+          datasets: [{
+            label: 'עלות משוערת לאדם (₪)',
+            data: list.map(c => c.totalSingle),
+            backgroundColor: list.map(c => c.totalSingle === minVal ? '#3FD2B3' : '#E4C56E'),
+            borderRadius: 6,
+            maxBarThickness: 28
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          indexAxis: 'y',
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (item) => ` ${fmt(item.raw)} לאדם (זוג: ${fmt(list[item.dataIndex].totalCouple)})`
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: '#1E2E4A' },
+              ticks: { color: '#94A3B8', callback: v => '₪' + v }
+            },
+            y: {
+              grid: { display: false },
+              ticks: { color: '#E2E8F0', font: { family: 'Heebo', size: 11 } }
+            }
+          }
+        }
+      });
+    }
+
+    function renderAll() {
+      const list = getFiltered();
+      document.getElementById('favCount').textContent = state.favs.size;
+
+      const cardsContainer = document.getElementById('cardsContainer');
+      const chartSection = document.getElementById('chartSection');
+      const emptyState = document.getElementById('emptyState');
+
+      if (list.length === 0) {
+        cardsContainer.innerHTML = '';
+        chartSection.classList.add('hidden');
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      const globalMin = Math.min(...COMBOS.map(x => x.totalSingle));
+
+      if (state.view === 'chart') {
+        cardsContainer.classList.add('hidden');
+        chartSection.classList.remove('hidden');
+        renderChart(list);
+      } else {
+        chartSection.classList.add('hidden');
+        cardsContainer.classList.remove('hidden');
+
+        if (state.sortCheap) {
+          cardsContainer.innerHTML = list.map(c => renderCardHtml(c, c.totalSingle === globalMin)).join('');
+        } else {
+          const groups = {};
+          for (const c of list) {
+            if (!groups[c.wkTitle]) groups[c.wkTitle] = [];
+            groups[c.wkTitle].push(c);
+          }
+          cardsContainer.innerHTML = Object.entries(groups).map(([title, items]) => `
+            <section class="space-y-3">
+              <h2 class="text-lg font-extrabold text-white px-1 pt-2">${title}</h2>
+              ${items.map(c => renderCardHtml(c, c.totalSingle === globalMin)).join('')}
+            </section>
+          `).join('');
+        }
+
+        cardsContainer.querySelectorAll('[data-fav]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-fav');
+            if (state.favs.has(id)) state.favs.delete(id);
+            else state.favs.add(id);
+            saveFavs();
+            renderAll();
+          });
+        });
+      }
+    }
+
+    function syncControls() {
+      document.querySelectorAll('.night-pill').forEach(b => {
+        const active = b.getAttribute('data-nights') === state.nights;
+        b.className = `night-pill text-xs px-3 py-1.5 rounded-full border transition ${active ? 'pill-active' : 'pill-inactive'}`;
+      });
+      document.querySelectorAll('.wk-pill').forEach(b => {
+        const active = b.getAttribute('data-wk') === state.wk;
+        b.className = `wk-pill shrink-0 text-xs px-3 py-1.5 rounded-full border transition ${active ? 'pill-active' : 'pill-inactive'}`;
+      });
+      const sortBtn = document.getElementById('sortToggleBtn');
+      sortBtn.className = `text-xs px-3 py-1.5 rounded-full border transition flex items-center gap-1 ${state.sortCheap ? 'pill-active' : 'pill-inactive'}`;
+      document.getElementById('sortLabel').textContent = state.sortCheap ? 'ממוין: מהזול ליקר' : 'מיין מהזול ליקר';
+
+      const favBtn = document.getElementById('favFilterBtn');
+      favBtn.className = `flex items-center gap-1.5 text-xs px-3 py-2 rounded-full border transition ${state.favOnly ? 'pill-active' : 'pill-inactive'}`;
+
+      document.getElementById('viewCardsBtn').className = `text-xs py-2 rounded-xl border transition ${state.view === 'cards' ? 'pill-active' : 'pill-inactive'}`;
+      document.getElementById('viewChartBtn').className = `text-xs py-2 rounded-xl border transition ${state.view === 'chart' ? 'pill-active' : 'pill-inactive'}`;
+    }
+
+    document.querySelectorAll('.night-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.nights = btn.getAttribute('data-nights');
+        syncControls();
+        renderAll();
+      });
+    });
+
+    document.querySelectorAll('.wk-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.wk = btn.getAttribute('data-wk');
+        syncControls();
+        renderAll();
+      });
+    });
+
+    document.getElementById('sortToggleBtn').addEventListener('click', () => {
+      state.sortCheap = !state.sortCheap;
+      syncControls();
+      renderAll();
+    });
+
+    document.getElementById('favFilterBtn').addEventListener('click', () => {
+      state.favOnly = !state.favOnly;
+      syncControls();
+      renderAll();
+    });
+
+    document.getElementById('viewCardsBtn').addEventListener('click', () => {
+      state.view = 'cards';
+      syncControls();
+      renderAll();
+    });
+
+    document.getElementById('viewChartBtn').addEventListener('click', () => {
+      state.view = 'chart';
+      syncControls();
+      renderAll();
+    });
+
+    document.getElementById('resetFiltersBtn').addEventListener('click', () => {
+      state.nights = 'all';
+      state.wk = 'all';
+      state.favOnly = false;
+      state.sortCheap = false;
+      syncControls();
+      renderAll();
+    });
+
+    const modal = document.getElementById('infoModal');
+    document.getElementById('infoBtn').addEventListener('click', () => modal.classList.remove('hidden'));
+    document.getElementById('closeModalBtn').addEventListener('click', () => modal.classList.add('hidden'));
+    document.getElementById('closeModalOkBtn').addEventListener('click', () => modal.classList.add('hidden'));
+    modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.add('hidden'); });
+
+    renderHero();
+    syncControls();
+    renderAll();
+  
+    // --- Google Sheet Live CSV Bridge ---
+    const DEFAULT_SHEET_CSV = 'https://docs.google.com/spreadsheets/d/1zURDoWAqFJSfBgzd8-4oKowz-9Qqh7Kw3VnZz9bEopE/gviz/tq?tqx=out:csv&sheet=Packages';
+
+    function parseCsvRows(text) {
+      const rows = [];
+      let row = [], cell = '', inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i], next = text[i + 1];
+        if (ch === '"') {
+          if (inQuotes && next === '"') { cell += '"'; i++; }
+          else { inQuotes = !inQuotes; }
+        } else if (ch === ',' && !inQuotes) {
+          row.push(cell); cell = '';
+        } else if ((ch === '\n' || ch === '\r') && !inQuotes) {
+          if (ch === '\r' && next === '\n') i++;
+          row.push(cell); cell = '';
+          if (row.some(c => c.trim() !== '')) rows.push(row);
+          row = [];
+        } else {
+          cell += ch;
+        }
+      }
+      if (cell.length || row.length) {
+        row.push(cell);
+        if (row.some(c => c.trim() !== '')) rows.push(row);
+      }
+      return rows;
+    }
+
+    function parseNum(v) {
+      if (v == null) return NaN;
+      const cleaned = String(v).replace(/[₪,\s]/g, '').replace(/−/g, '-');
+      return parseFloat(cleaned);
+    }
+
+    function mapSheetWkTitle(wk) {
+      const map = {
+        '6–10.1': 'סוף שבוע 6–10 בינואר',
+        '13–17.1': 'סוף שבוע 13–17 בינואר',
+        '20–24.1': 'סוף שבוע 20–24 בינואר',
+        '27–31.1': 'סוף שבוע 27–31 בינואר',
+        '3–7.2': 'סוף שבוע 3–7 בפברואר',
+        '10–14.2': 'סוף שבוע 10–14 בפברואר'
+      };
+      return map[wk] || `סוף שבוע ${wk}`;
+    }
+
+    async function fetchSheetData(url, silent = false) {
+      const statusEl = document.getElementById('sheetStatus');
+      const fbEl = document.getElementById('sheetFeedback');
+      const setFb = (msg, ok) => {
+        if (!fbEl) return;
+        fbEl.classList.remove('hidden', 'bg-mint-500/15', 'text-mint-400', 'border-mint-500/30', 'bg-rose-500/15', 'text-rose-300', 'border-rose-500/30');
+        fbEl.classList.add('border', ok ? 'bg-mint-500/15' : 'bg-rose-500/15', ok ? 'text-mint-400' : 'text-rose-300', ok ? 'border-mint-500/30' : 'border-rose-500/30');
+        fbEl.textContent = msg;
+      };
+      try {
+        if (!url || !/^https:\/\//.test(url)) throw new Error('יש להזין קישור https תקין ל-CSV.');
+        const res = await fetch(url, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const csvText = await res.text();
+        if (csvText.trim().startsWith('<!DOCTYPE') || csvText.trim().startsWith('<html')) {
+          throw new Error('הגיליון עדיין אינו מפורסם לציבור כ-CSV.');
+        }
+        const rows = parseCsvRows(csvText);
+        if (rows.length < 2) throw new Error('לא נמצאו שורות נתונים בקובץ.');
+        const headers = rows[0].map(h => h.trim().toLowerCase());
+        const idx = (name) => headers.indexOf(name);
+        const parsed = [];
+        let latestDate = '';
+        for (let r = 1; r < rows.length; r++) {
+          const cols = rows[r];
+          const wk = (cols[idx('weekend')] || '').trim();
+          const outDate = (cols[idx('out_date')] || '').trim();
+          const retDate = (cols[idx('ret_date')] || '').trim();
+          const label = (cols[idx('label')] || '').trim();
+          const parts = label.split('→').map(s => s.trim());
+          const nights = parseNum(cols[idx('nights')]);
+          const outPrice = parseNum(cols[idx('out_price')]);
+          const retPrice = parseNum(cols[idx('ret_price')]);
+          const hotelNight = parseNum(cols[idx('hotel_per_night')]);
+          const deltaVal = parseNum(cols[idx('delta_vs_prev')]);
+          const upd = (cols[idx('updated_date')] || '').trim();
+          if (!wk || !Number.isFinite(nights) || !Number.isFinite(outPrice) || !Number.isFinite(retPrice) || !Number.isFinite(hotelNight)) continue;
+          if (upd && upd > latestDate) latestDate = upd;
+          const outAirport = (cols[idx('out_airport')] || '').trim();
+          const outTime = (cols[idx('out_time')] || '').trim();
+          const retAirport = (cols[idx('ret_airport')] || '').trim();
+          const retTime = (cols[idx('ret_time')] || '').trim();
+          const altSite = (cols[idx('alt_site_note')] || '').trim();
+          const flSingle = outPrice + retPrice;
+          const flCouple = flSingle * 2;
+          const hotelTotal = hotelNight * nights;
+          parsed.push({
+            id: `${outDate}_${retDate}`,
+            wk,
+            wkTitle: mapSheetWkTitle(wk),
+            outLabel: parts[0] || outDate,
+            inLabel: parts[1] || retDate,
+            nights,
+            outPrice,
+            outInfo: `${outAirport} ${outTime}`.trim(),
+            inPrice: retPrice,
+            inInfo: `${retAirport} ${retTime}`.trim(),
+            hotelNight,
+            deltaPP: Number.isFinite(deltaVal) ? deltaVal : 0,
+            altHotel: altSite || null,
+            airportNote: null,
+            flSingle,
+            flCouple,
+            hotelTotal,
+            totalSingle: flSingle + hotelTotal / 2,
+            totalCouple: flCouple + hotelTotal
+          });
+        }
+        if (!parsed.length) throw new Error('מבנה העמודות ב-CSV לא תאם את הגיליון.');
+        COMBOS = parsed;
+        try { localStorage.setItem('london_sheet_csv_url', url); } catch (_) {}
+        if (statusEl) {
+          statusEl.textContent = `מסונכרן מ-Sheet ✓${latestDate ? ' · ' + latestDate : ''}`;
+          statusEl.className = 'text-[11px] px-2 py-0.5 rounded-full bg-mint-500/15 text-mint-400 border border-mint-500/30';
+        }
+        if (!silent) setFb(`נטענו בהצלחה ${parsed.length} חבילות עדכניות מה-Google Sheet.`, true);
+        if (typeof renderHero === 'function') renderHero();
+        if (typeof renderAll === 'function') renderAll();
+      } catch (err) {
+        if (!silent) {
+          setFb('לא ניתן לטעון כרגע ישירות מהקישור (ודא שה-Sheet פורסם ל-CSV). מוצגים הנתונים המובנים.', false);
+        }
+        if (statusEl) {
+          statusEl.textContent = 'נתונים מובנים: 29.12.2026';
+        }
+      }
+    }
+
+    (function initSheetBridge() {
+      const sheetBtn = document.getElementById('sheetBtn');
+      const sheetPanel = document.getElementById('sheetPanel');
+      const urlInput = document.getElementById('sheetCsvUrl');
+      const loadBtn = document.getElementById('loadSheetBtn');
+      if (!sheetBtn || !sheetPanel || !urlInput || !loadBtn) return;
+
+      let savedUrl = DEFAULT_SHEET_CSV;
+      try {
+        savedUrl = localStorage.getItem('london_sheet_csv_url') || DEFAULT_SHEET_CSV;
+      } catch (_) {}
+      urlInput.value = savedUrl;
+
+      sheetBtn.addEventListener('click', () => {
+        sheetPanel.classList.toggle('hidden');
+      });
+      loadBtn.addEventListener('click', () => {
+        fetchSheetData(urlInput.value.trim(), false);
+      });
+      // Silent attempt on load; gracefully keeps embedded 2026-12-29 baseline if unpublished
+      fetchSheetData(savedUrl, true);
+    })();
+
+  </script>
+</body>
+</html>
